@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NEON STRIKE — Taktik Otishma</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Damage / Flash / Low-HP Screen Overlays -->
+    <div id="damage-vignette" class="screen-fx"></div>
+    <div id="flash-overlay" class="screen-fx"></div>
+    <div id="round-tint" class="screen-fx"></div>
+
+    <!-- Active HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Tactical Radar -->
+      <div id="radar-wrap" class="hud-panel">
+        <canvas id="radar-canvas" width="176" height="114"></canvas>
+        <div id="radar-label">RADAR</div>
+      </div>
+
+      <!-- Top Center: Scoreboard Pill -->
+      <div id="top-bar">
+        <div class="team-block alfa">
+          <div id="alfa-pips" class="alive-pips"></div>
+          <span class="team-name">ALFA</span>
+          <span id="score-alfa" class="team-score">0</span>
+        </div>
+        <div id="center-info">
+          <div id="round-timer">01:30</div>
+          <div id="round-phase">RAUND 1</div>
+        </div>
+        <div class="team-block omega">
+          <span id="score-omega" class="team-score">0</span>
+          <span class="team-name">OMEGA</span>
+          <div id="omega-pips" class="alive-pips"></div>
+        </div>
+      </div>
+
+      <!-- Top Right: Killfeed + Utility buttons -->
+      <div id="top-right">
+        <div id="top-actions">
+          <button id="btn-sound" class="icon-btn" title="Ovoz (M)">🔊</button>
+          <button id="btn-score" class="icon-btn" title="Hisob (Tab)">📊</button>
+          <button id="btn-pause" class="icon-btn" title="Pauza (P)">⏸</button>
+        </div>
+        <div id="killfeed"></div>
+      </div>
+
+      <!-- Center: Kill/Headshot Toast + Announcement -->
+      <div id="announce-banner" class="hidden">
+        <div id="announce-title"></div>
+        <div id="announce-sub"></div>
+      </div>
+
+      <div id="buy-hint" class="hidden">
+        <button id="btn-open-buy" class="neon-chip">
+          <span class="key-badge">B</span> XARID DO‘KONI
+        </button>
+        <button id="btn-skip-buy" class="neon-chip secondary">
+          <span class="key-badge">SPACE</span> BOSHLASH
+        </button>
+      </div>
+
+      <!-- Spectate badge when dead in round mode -->
+      <div id="spectate-bar" class="hidden">
+        <span class="pulse-dot"></span>
+        <span id="spectate-text">KUZATILMOQDA — KEYINGI RAUNDGA TAYYORLANING</span>
+      </div>
+
+      <!-- Bottom Left: Vitality & Economy -->
+      <div id="hud-left" class="hud-panel">
+        <div class="stat-row">
+          <span class="stat-icon hp">✚</span>
+          <div class="stat-meter">
+            <div id="hp-fill" class="meter-fill hp"></div>
+          </div>
+          <span id="hp-text" class="stat-val">100</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-icon armor">🛡</span>
+          <div class="stat-meter">
+            <div id="armor-fill" class="meter-fill armor"></div>
+          </div>
+          <span id="armor-text" class="stat-val">0</span>
+        </div>
+        <div id="money-row">
+          <span class="money-label">MABLAG‘</span>
+          <span id="money-val">$800</span>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Weapon & Ammo & Slots -->
+      <div id="hud-right" class="hud-panel">
+        <div id="weapon-head">
+          <span id="weapon-name">USP-N</span>
+          <span id="weapon-tag" class="weapon-tag">TO‘PPONCHA</span>
+        </div>
+        <div id="ammo-row">
+          <span id="ammo-mag">12</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammo-reserve">36</span>
+        </div>
+        <div id="slot-bar">
+          <button class="slot-btn active" data-slot="0"><span class="slot-key">1</span>To‘pp.</button>
+          <button class="slot-btn" data-slot="1"><span class="slot-key">2</span>Asosiy</button>
+          <button class="slot-btn" data-action="he"><span class="slot-key">G</span>HE <b id="he-count">0</b></button>
+          <button class="slot-btn" data-action="flash"><span class="slot-key">F</span>Flesh <b id="flash-count">0</b></button>
+          <button class="slot-btn" data-action="buy"><span class="slot-key">B</span>Do‘kon</button>
+        </div>
+      </div>
+
+      <!-- Touch Controls (shown on touch devices) -->
+      <div id="touch-controls" class="hidden">
+        <div id="joy-left" class="touch-zone">
+          <div class="joy-ring"><div id="joy-left-knob" class="joy-knob"></div></div>
+        </div>
+        <div id="joy-right" class="touch-zone">
+          <div class="joy-ring fire"><div id="joy-right-knob" class="joy-knob fire"></div></div>
+        </div>
+        <div id="touch-btns">
+          <button id="t-reload" class="t-btn">R</button>
+          <button id="t-he" class="t-btn">HE</button>
+          <button id="t-flash" class="t-btn">FL</button>
+          <button id="t-buy" class="t-btn">$</button>
+          <button id="t-swap" class="t-btn">⇄</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start Menu Overlay -->
+    <div id="start-overlay" class="overlay">
+      <div class="menu-card">
+        <div class="brand-badge">CS-USLUBIDAGI TAKTIK SHOOTER</div>
+        <h1 class="game-title">NEON <span>STRIKE</span></h1>
+        <p class="game-sub">Kiber-arenada jamoaviy otishma. Boshga nishon oling, qurol sotib oling va raqib jamoani yenging!</p>
+
+        <div class="option-group">
+          <div class="option-label">O‘YIN REJIMI</div>
+          <div class="segmented" id="mode-select">
+            <button class="seg-btn active" data-mode="round">
+              <strong>Taktik Raund (4v4)</strong>
+              <small>5 ta g‘alaba, xarid tizimi</small>
+            </button>
+            <button class="seg-btn" data-mode="dm">
+              <strong>Qizg‘in Jang (DM)</strong>
+              <small>Cheksiz tirilish, hamma qurol</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">QIYINCHILIK</div>
+          <div class="segmented compact" id="diff-select">
+            <button class="seg-btn" data-diff="easy">Oson</button>
+            <button class="seg-btn active" data-diff="medium">O‘rta</button>
+            <button class="seg-btn" data-diff="hard">Qiyin</button>
+          </div>
+        </div>
+
+        <button id="btn-start" class="primary-btn">
+          <span>JANGNI BOSHLASH</span>
+          <span class="btn-arrow">→</span>
+        </button>
+
+        <div class="controls-grid">
+          <div><kbd>WASD</kbd> Harakat (CS: nishon bo‘ylab)</div>
+          <div><kbd>Sichqon</kbd> Nishon / Otish</div>
+          <div><kbd>R</kbd> O‘q to‘ldirish</div>
+          <div><kbd>1</kbd><kbd>2</kbd> Qurol almashtirish</div>
+          <div><kbd>G</kbd> Granata (HE)</div>
+          <div><kbd>F</kbd> Flesh granata</div>
+          <div><kbd>B</kbd> Qurol do‘koni</div>
+          <div><kbd>Tab</kbd> Hisob jadvali</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Buy Menu Overlay -->
+    <div id="buy-overlay" class="overlay modal hidden">
+      <div class="buy-card">
+        <div class="buy-header">
+          <div>
+            <h2>QUROL DO‘KONI</h2>
+            <p class="muted">Raqamlarni bosing yoki kartani tanlang</p>
+          </div>
+          <div class="buy-balance">
+            <span class="muted">MABLAG‘</span>
+            <strong id="buy-money">$800</strong>
+          </div>
+        </div>
+        <div id="buy-grid" class="buy-grid"></div>
+        <div class="buy-footer">
+          <span class="muted" id="buy-status-msg">Xarid uchun qolgan vaqt: 6s</span>
+          <button id="btn-close-buy" class="primary-btn small">YOPISH (B / ESC)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scoreboard Overlay (Tab) -->
+    <div id="score-overlay" class="overlay modal hidden">
+      <div class="score-card">
+        <div class="score-header">
+          <span class="alfa-text">ALFA: <b id="sb-alfa">0</b></span>
+          <span class="sb-title">HISOB JADVALI</span>
+          <span class="omega-text">OMEGA: <b id="sb-omega">0</b></span>
+        </div>
+        <div class="sb-tables">
+          <div class="sb-col">
+            <h3 class="alfa-text">ALFA JAMOASI</h3>
+            <table id="sb-table-alfa">
+              <thead><tr><th>O‘yinchi</th><th>K</th><th>D</th><th>HS</th><th>$</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="sb-col">
+            <h3 class="omega-text">OMEGA JAMOASI</h3>
+            <table id="sb-table-omega">
+              <thead><tr><th>O‘yinchi</th><th>K</th><th>D</th><th>HS</th><th>$</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay modal hidden">
+      <div class="menu-card compact">
+        <h2>PAUZA</h2>
+        <div class="stack-btns">
+          <button id="btn-resume" class="primary-btn">DAVOM ETISH</button>
+          <button id="btn-restart" class="secondary-btn">QAYTA BOSHLASH</button>
+          <button id="btn-to-menu" class="secondary-btn ghost">BOSH MENYU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match End Overlay -->
+    <div id="end-overlay" class="overlay modal hidden">
+      <div class="menu-card compact">
+        <div id="end-badge" class="brand-badge">NATIJA</div>
+        <h2 id="end-title" class="end-title">G‘ALABA!</h2>
+        <p id="end-sub" class="game-sub">ALFA 5 : 2 OMEGA</p>
+        <div class="end-stats">
+          <div><small>O‘ldirishlar</small><strong id="end-kills">0</strong></div>
+          <div><small>O‘limlar</small><strong id="end-deaths">0</strong></div>
+          <div><small>Boshga (HS)</small><strong id="end-hs">0</strong></div>
+          <div><small>Zarar</small><strong id="end-dmg">0</strong></div>
+        </div>
+        <div class="stack-btns">
+          <button id="btn-play-again" class="primary-btn">YANA O‘YNASH</button>
+          <button id="btn-end-menu" class="secondary-btn ghost">BOSH MENYU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
